@@ -338,7 +338,11 @@ export default function (pi: ExtensionAPI) {
 		if (isDisabled() || !ctx.hasUI) return;
 		idleTimer = setTimeout(() => {
 			idleTimer = undefined;
-			void generateAndShow(ctx, { reason: "idle" });
+			try {
+				void generateAndShow(ctx, { reason: "idle" });
+			} catch {
+				// ctx may be stale after session reload — silently ignore
+			}
 		}, idleMs());
 	};
 
@@ -351,7 +355,13 @@ export default function (pi: ExtensionAPI) {
 	};
 
 	const generateAndShow = async (ctx: ExtensionContext, opts: { reason: RecapReason }) => {
-		const entries = ctx.sessionManager.getBranch() as Entry[];
+		let entries: Entry[];
+		try {
+			entries = ctx.sessionManager.getBranch() as Entry[];
+		} catch {
+			// ctx is stale after session replacement/reload — bail out
+			return;
+		}
 		if (!hasMeaningfulActivity(entries) && opts.reason !== "manual") return;
 
 		const transcript = buildRecentTranscript(entries, opts.reason !== "resume");
